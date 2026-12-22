@@ -1,122 +1,71 @@
 import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { evaluate, manualRules, type Trade } from './evaluate'
 
-function App() {
-  const [count, setCount] = useState(0)
-
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+const start: Trade = {
+  market: 'GBPUSD', side: 'BUY', type: 'DB', gaps: '1', timeFrame: '1',
+  slPoints: '', checked: manualRules.map(() => false),
 }
 
-export default App
+const choices = [
+  ['market', 'Piața', ['DE30EUR', 'UK100GBP', 'GBPUSD']],
+  ['side', 'Direcția', ['BUY', 'SELL']],
+  ['type', 'Tipul', ['DB', 'SLG']],
+  ['gaps', 'Gaps', ['1', '2', '3', '4']],
+  ['timeFrame', 'Time frame', ['1', '2', '3', '4']],
+] as const
+
+export default function App() {
+  const [trade, setTrade] = useState(start)
+  const valid = Number(trade.slPoints.replace(',', '.')) > 0
+  const result = evaluate(trade)
+
+  return (
+    <main>
+      <h1>Evaluare tranzacție</h1>
+      {choices.map(([key, label, options]) => (
+        <fieldset key={key}>
+          <legend>{label}</legend>
+          {options.map((o) => (
+            <label key={o} className="chip">
+              <input type="radio" name={key} checked={trade[key] === o}
+                onChange={() => setTrade({ ...trade, [key]: o })} />
+              {o}
+            </label>
+          ))}
+        </fieldset>
+      ))}
+      <label className="row">
+        SL points
+        <input inputMode="decimal" value={trade.slPoints}
+          onChange={(e) => setTrade({ ...trade, slPoints: e.target.value })} />
+      </label>
+      <fieldset>
+        <legend>Reguli vizuale</legend>
+        {manualRules.map((rule, i) => (
+          <label key={rule} className="row check">
+            <input type="checkbox" checked={trade.checked[i]}
+              onChange={() => setTrade({ ...trade, checked: trade.checked.map((c, j) => (j === i ? !c : c)) })} />
+            {rule}
+          </label>
+        ))}
+      </fieldset>
+
+      <section aria-live="polite">
+        {!valid ? (
+          <p>Introdu SL points ca să vezi nota.</p>
+        ) : (
+          <>
+            <p className="grade">{result.grade}/10{result.plus && ' +'}</p>
+            <p>Risc: {result.risk === undefined ? 'nesetat încă' : `${result.risk}%`}</p>
+            <ul>
+              {result.tableRules.map((r) => (
+                <li key={r.name}>{r.passed ? '✅' : '❌'} {r.name} ({r.note})</li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+      <button onClick={() => setTrade(start)}>Tranzacție nouă</button>
+    </main>
+  )
+}
