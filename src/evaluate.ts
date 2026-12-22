@@ -42,6 +42,8 @@ export function evaluate(t: Trade) {
     { name: `Time frame ${t.timeFrame}`, passed: tf?.point === 1, note: `${tf?.record} wins` },
     { name: 'Average SL points', passed: sl >= min && sl <= max, note: `normal: ${min.toFixed(1)} to ${max.toFixed(1)}` },
   ]
+
   const grade = t.checked.filter(Boolean).length + tableRules.filter((r) => r.passed).length
+  
   return { grade, tableRules, plus: s.type.point === 1, risk: riskByGrade[grade] }
 }
